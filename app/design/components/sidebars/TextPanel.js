@@ -178,23 +178,35 @@ export default function TextPanel({ canvas }) {
                 if (resolvedActiveTextObject.twoLinerTop && resolvedActiveTextObject.twoLinerBottom) {
                     setLanguage('2Liner');
                     setJustification(resolvedActiveTextObject.twoLinerJustification || 'Left');
-                    setLocationValue(resolvedActiveTextObject.twoLinerTop.text || resolvedActiveTextObject.text || '');
+                    const destinationText = resolvedActiveTextObject.twoLinerTop.text || resolvedActiveTextObject.text || '';
                     const matchedRegion = getRegionNames('English').find((region) =>
-                        getLocationsForRegion(region, 'English').includes(resolvedActiveTextObject.twoLinerTop.text || resolvedActiveTextObject.text || '')
+                        getLocationsForRegion(region, 'English').includes(destinationText)
                     );
                     if (matchedRegion) {
                         setRegionName(matchedRegion);
+                        setLocationValue(destinationText);
                     }
                     return;
                 }
 
-                setLanguage('English');
-                setLocationValue(resolvedActiveTextObject.text || '');
-                const matchedRegion = getRegionNames('English').find((region) =>
-                    getLocationsForRegion(region, 'English').includes(resolvedActiveTextObject.text || '')
+                const destinationText = resolvedActiveTextObject.text || '';
+                const englishRegion = getRegionNames('English').find((region) =>
+                    getLocationsForRegion(region, 'English').includes(destinationText)
                 );
-                if (matchedRegion) {
-                    setRegionName(matchedRegion);
+                if (englishRegion) {
+                    setLanguage('English');
+                    setRegionName(englishRegion);
+                    setLocationValue(destinationText);
+                    return;
+                }
+
+                const chineseRegion = getRegionNames('Chinese').find((region) =>
+                    getLocationsForRegion(region, 'Chinese').includes(destinationText)
+                );
+                if (chineseRegion) {
+                    setLanguage('Chinese');
+                    setRegionName(chineseRegion);
+                    setLocationValue(destinationText);
                 }
             } else {
                 lastSyncedTextObjectIdRef.current = null;
@@ -221,24 +233,23 @@ export default function TextPanel({ canvas }) {
         if (!availableRegions.includes(regionName)) {
             const nextRegion = availableRegions[0] || '';
             setRegionName(nextRegion);
-
-            const locations = getLocationsForRegion(nextRegion, fallbackLanguage);
-            const nextLocation = locations[0] || '';
-            setLocationValue(nextLocation);
-            setText(nextLocation);
+            setLocationValue('');
             return;
         }
 
         const locations = getLocationsForRegion(regionName, fallbackLanguage);
-        if (!locations.includes(locationValue)) {
-            const nextLocation = locations[0] || '';
-            setLocationValue(nextLocation);
-            setText(nextLocation);
-            return;
+        if (locationValue && !locations.includes(locationValue)) {
+            setLocationValue('');
         }
-
-        setText(locationValue);
     }, [language, regionName, locationValue]);
+
+    const handleLanguageChange = (nextLanguage) => {
+        const nextCatalogLanguage = nextLanguage === '2Liner' ? 'English' : nextLanguage;
+        if (locationValue && nextCatalogLanguage !== fallbackLanguage) {
+            setLocationValue(findCorrespondingLocation(locationValue, fallbackLanguage, nextCatalogLanguage));
+        }
+        setLanguage(nextLanguage);
+    };
 
     const syncTwoLinerPair = (topObject, bottomObject, pairText, translatedText, resolvedFont, resolvedColor) => {
         const resolvedJustification = justification || 'Left';
@@ -540,7 +551,7 @@ export default function TextPanel({ canvas }) {
                     label={t('Language')}
                     options={languageOptions}
                     value={language}
-                    onChange={setLanguage}
+                    onChange={handleLanguageChange}
                 />
 
                 {language === '2Liner' && (
@@ -568,9 +579,12 @@ export default function TextPanel({ canvas }) {
                         onChange={(e) => {
                             const nextLocation = e.target.value;
                             setLocationValue(nextLocation);
-                            setText(nextLocation);
+                            if (nextLocation) {
+                                setText(nextLocation);
+                            }
                         }}
                     >
+                        <option value="">{t('-- Select Location --')}</option>
                         {locationOptions.map((location) => (
                             <option key={location} value={location}>
                                 {location}

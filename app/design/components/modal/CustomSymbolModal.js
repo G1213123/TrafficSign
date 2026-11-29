@@ -270,7 +270,9 @@ function getCenterlineOutline(centerLine, strokeWidth, startCap, endCap, cornerM
   applyTrumpetCap(0, segmentDirections[0]);
   applyTrumpetCap(centerLine.length - 1, segmentDirections.at(-1));
 
-  if (endCap === 'arrow') {
+  const hasStartArrow = startCap === 'arrow';
+  const hasEndArrow = endCap === 'arrow';
+  if (hasEndArrow) {
     const lastDirection = segmentDirections.at(-1);
     const arrowShoulder = {
       x: centerLine.at(-1).x - lastDirection.x * halfWidth,
@@ -284,32 +286,29 @@ function getCenterlineOutline(centerLine, strokeWidth, startCap, endCap, cornerM
       x: arrowShoulder.x + lastDirection.y * halfWidth,
       y: arrowShoulder.y - lastDirection.x * halfWidth
     };
-    return {
-      vertex: [...sides.left, centerLine.at(-1), ...sides.right.reverse()],
-      arcs: trumpetArcs
-    };
   }
-  if (startCap === 'arrow') {
+  if (hasStartArrow) {
     const firstDirection = segmentDirections[0];
     const arrowShoulder = {
       x: centerLine[0].x + firstDirection.x * halfWidth,
       y: centerLine[0].y + firstDirection.y * halfWidth
     };
     sides.left[0] = {
-      x: arrowShoulder.x + firstDirection.y * halfWidth,
-      y: arrowShoulder.y - firstDirection.x * halfWidth
-    };
-    sides.right[0] = {
       x: arrowShoulder.x - firstDirection.y * halfWidth,
       y: arrowShoulder.y + firstDirection.x * halfWidth
     };
-    return {
-      vertex: [sides.left[0], ...sides.left.slice(1), ...sides.right.reverse()],
-      arcs: trumpetArcs
+    sides.right[0] = {
+      x: arrowShoulder.x + firstDirection.y * halfWidth,
+      y: arrowShoulder.y - firstDirection.x * halfWidth
     };
   }
   return {
-    vertex: [...sides.left, ...sides.right.reverse()],
+    vertex: [
+      ...sides.left,
+      ...(hasEndArrow ? [centerLine.at(-1)] : []),
+      ...sides.right.reverse(),
+      ...(hasStartArrow ? [centerLine[0]] : [])
+    ],
     arcs: trumpetArcs
   };
 }
@@ -385,8 +384,8 @@ export default function CustomSymbolModal({ isOpen, onClose, onCreate, initialNa
 
   useEffect(() => {
     if (!isOpen || !canvasElementRef.current) return undefined;
+    setName(initialName);
     if (!settingsInitializedRef.current) {
-      setName(initialName);
       toolRef.current = 'line';
       setTool('line');
       snapEnabledRef.current = true;
